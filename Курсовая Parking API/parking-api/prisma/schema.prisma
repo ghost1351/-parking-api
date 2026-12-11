@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum SpotStatus {
+  available
+  maintenance
+}
+
+enum BookingStatus {
+  active
+  completed
+  cancelled
+}
+
+enum HistoryAction {
+  created
+  updated
+  cancelled
+  completed
+}
+
+model User {
+  id           Int              @id @default(autoincrement())
+  email        String           @unique
+  name         String
+  role         Role             @default(user)
+  passwordHash String
+  createdAt    DateTime         @default(now())
+  cars         Car[]
+  bookings     Booking[]
+  history      BookingHistory[]
+}
+
+model Car {
+  id          Int       @id @default(autoincrement())
+  plateNumber String    @unique
+  brand       String
+  model       String
+  ownerId     Int
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  bookings    Booking[]
+}
+
+model ParkingSpot {
+  id           Int        @id @default(autoincrement())
+  number       String     @unique
+  zone         String
+  floor        Int        @default(1)
+  status       SpotStatus @default(available)
+  pricePerHour Decimal    @db.Decimal(10, 2)
+  bookings     Booking[]
+}
+
+model Booking {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  carId     Int
+  spotId    Int
+  startTime DateTime
+  endTime   DateTime
+  status    BookingStatus    @default(active)
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id])
+  car       Car              @relation(fields: [carId], references: [id])
+  spot      ParkingSpot      @relation(fields: [spotId], references: [id])
+  history   BookingHistory[]
+
+  @@index([spotId, startTime, endTime])
+}
+
+model BookingHistory {
+  id          Int           @id @default(autoincrement())
+  bookingId   Int
+  changedById Int
+  action      HistoryAction
+  createdAt   DateTime      @default(now())
+  booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  changedBy   User          @relation(fields: [changedById], references: [id])
+}
